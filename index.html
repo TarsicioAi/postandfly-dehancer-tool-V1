@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente Dehancer para Dron · por Postandfly</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #1a1c22;
+    --panel-2: #101217;
+    --border: #2d313a;
+    --text: #e6e7eb;
+    --muted: #b8bbc2;
+    --muted-2: #8e93a1;
+    --accent: #f5f5f5;
+    --accent-text: #0f1115;
+    --badge: #2b2f37;
+    --badge-border: #3b4250;
+    --link: #aab1c6;
+  }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+    background: var(--bg);
+    color: var(--text);
+  }
+  .wrap { max-width: 1024px; margin: 0 auto; padding: 24px; }
+  header { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; }
+  header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: .2px; }
+  header p { margin: 6px 0 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+  .logo { height: 32px; opacity: .9; }
+  .grid { display: grid; gap: 12px; }
+  @media (min-width: 768px) { .grid.cols-3 { grid-template-columns: repeat(3, 1fr); } .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }}
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.25);
+  }
+  .select label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #cdd1d9; display: block; margin-bottom: 8px; }
+  .select select {
+    appearance: none;
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    outline: none;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    font-size: 12px; padding: 3px 8px; border-radius: 999px;
+    background: var(--badge); border: 1px solid var(--badge-border);
+  }
+  .btn {
+    background: var(--accent); color: var(--accent-text);
+    border: 0; border-radius: 12px; padding: 8px 12px; font-size: 14px; cursor: pointer;
+  }
+  .btn:hover { filter: brightness(0.95); }
+  .muted { color: var(--muted); font-size: 14px; }
+  .spec { display: flex; flex-direction: column; gap: 3px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+  .spec .label { font-size: 10px; text-transform: uppercase; color: #cdd1d9; letter-spacing: .08em; display: inline-flex; align-items: center; gap: 6px;}
+  .spec .value { font-size: 14px; color: var(--text); }
+  .look h3 { margin: 0; font-size: 18px; }
+  .look .why { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .right { margin-left: auto; }
+  details summary { cursor: pointer; color: var(--link); font-size: 14px; }
+  details summary:hover { text-decoration: underline; }
+  ul.clean { list-style: disc; margin: 8px 0 0 18px; padding: 0; }
+  .hint { position: relative; display: inline-flex; align-items: center; }
+  .hint .dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #5a6273; display: grid; place-items: center; font-weight: 700; font-size: 10px; color: #cdd1d9;}
+  .hint .pop {
+    position: absolute; left: 50%; transform: translateX(-50%); top: 22px;
+    width: 260px; background: #0f1218; color: #e9ebef; border: 1px solid #3a404d; border-radius: 10px; padding: 8px 10px; font-size: 12px;
+    opacity: 0; visibility: hidden; transition: opacity .15s ease;
+    z-index: 20;
+  }
+  .hint:hover .pop { opacity: 1; visibility: visible; }
+  .switch { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
+  .switch input { width: 16px; height: 16px; }
+  .footer h4 { margin: 0; font-size: 14px; }
+  .footer li { margin: 6px 0; }
+  .kv { display:flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="flex:1 1 auto; min-width:0;">
+        <h1>Asistente rápido de looks Dehancer para tomas con dron <span class="muted">· por Postandfly</span></h1>
+        <p class="muted">Flujo recomendado: <b>Convierte a Rec.709</b> con el LUT/CST del <b>perfil y modelo DJI</b> y luego aplica Dehancer. <b>Elige Print (2383)</b> <i>antes</i> de ajustar. <b>Film Grain</b> mejor OFF al inicio.</p>
+      </div>
+      <div><img src="postandfly-logo.png" alt="Postandfly" class="logo"></div>
+    </header>
+
+    <div class="grid cols-3" id="controls">
+      <div class="card select"><label>Modelo de dron</label><select id="drone"></select></div>
+      <div class="card"><span class="select"><label>Perfiles disponibles (modelo)</label></span><div class="badges" id="available"></div></div>
+      <div class="card select"><label>Perfil (según modelo)</label><select id="inputProfile"></select></div>
+      <div class="card select" id="hlgWrap" style="display:none;"><label>Salida HLG</label><select id="hlgTarget">
+        <option value="rec709">Convertir a Rec.709 (recomendado p/Dehancer)</option>
+        <option value="rec2020">Mantener Rec.2020 (BT.2100)</option>
+      </select></div>
+      <div class="card select"><label>Luz</label><select id="luz"></select></div>
+      <div class="card select"><label>Entorno</label><select id="entorno"></select></div>
+      <div class="card select"><label id="subLabel">Subcategoría urbana</label><select id="subcat"></select></div>
+      <div class="card select"><label>Objetivo cinematográfico</label><select id="objetivo"></select></div>
+    </div>
+
+    <section class="card" id="infoCard">
+      <h4 style="margin:0; font-size:14px;">Antes de Dehancer: orden recomendado</h4>
+      <p class="muted" id="prestep" style="margin-top:6px;"></p>
+      <ol class="muted" style="margin:6px 0 0 18px; padding:0;">
+        <li>En Dehancer: <b>Activa Film</b> y elige <b>Stock</b>.</li>
+        <li><b>Activa</b> (sin ajustar aún): Film Developer, Film Compression, Expand, Color Head, Halation, Bloom.</li>
+        <li>Ve a <b>Print</b> y elige <b>Kodak 2383</b> <i>antes</i> de ajustar el resto.</li>
+        <li>Ajusta en este orden: <b>Developer → Compression → Expand → Color Head → Halation → Bloom</b>.</li>
+        <li><b>Film Grain</b>: desactívalo por defecto o mantenlo <b>muy sutil</b>.</li>
+      </ol>
+    </section>
+
+    <div class="grid cols-2" id="looksWrap"></div>
+
+    <section class="card footer" style="margin-top:16px;">
+      <h4>Buenas prácticas rápidas</h4>
+      <ul class="muted">
+        <li><b>Primero</b> convierte con el LUT/CST correcto del perfil y modelo (D‑Log / D‑Log M / D‑Cinelike / HLG).</li>
+        <li>En Dehancer: <b>Activa Film</b> y elige <b>Stock</b>; <b>activa módulos</b> (sin mover aún) y <b>elige Print 2383</b> <i>antes</i> de ajustar.</li>
+        <li>Luego ajusta en orden: <b>Developer → Compression → Expand → Color Head → Halation → Bloom</b>.</li>
+        <li><b>Film Grain</b>: apágalo al inicio o mantenlo muy sutil; en dron tiende a ensuciar.</li>
+        <li>Si usas <b>HLG</b>, decide si vas a <b>Rec.709</b> (recomendado) o <b>Rec.2020</b>; cuida el tone‑mapping.</li>
+        <li>No dupliques transformaciones. “Input” en Dehancer debe quedar en <b>Rec.709</b>.</li>
+      </ul>
+    </section>
+  </div>
+
+<script>
+// ---------- Datos ----------
+const LUZ = [
+  { value: "soleado", label: "Soleado" },
+  { value: "nublado", label: "Nublado" },
+  { value: "horaDorada", label: "Hora dorada" },
+  { value: "horaAzul", label: "Hora azul" },
+  { value: "noche", label: "Noche" },
+];
+const ENTORNO = [
+  { value: "urbano", label: "Urbano" },
+  { value: "naturaleza", label: "Naturaleza" },
+];
+const SUB_URBANO = [
+  { value: "rascacielos", label: "Rascacielos" },
+  { value: "calles", label: "Calles" },
+  { value: "industrial", label: "Industrial" },
+  { value: "historico", label: "Histórico/Colonial" },
+];
+const SUB_NAT = [
+  { value: "montana", label: "Montaña" },
+  { value: "bosque", label: "Bosque" },
+  { value: "costa", label: "Costa" },
+  { value: "desierto", label: "Desierto" },
+];
+const INPUTS = [
+  { value: "dlog", label: "DJI D-Log (clásico, pro)" },
+  { value: "dlogm", label: "DJI D-Log M (intermedio)" },
+  { value: "dcinelike", label: "DJI D-Cinelike (\"Inelike\")" },
+  { value: "normal", label: "Normal (Rec.709 cámara)" },
+  { value: "hlg", label: "HLG (HDR)" },
+];
+const DRONES = [
+  { value: "mini_any", label: "Mavic Mini (cualquiera)", profiles: ["normal"] },
+  { value: "air2", label: "Mavic Air 2", profiles: ["dcinelike", "normal"] },
+  { value: "air2s", label: "Air 2S", profiles: ["dlog", "hlg", "normal"] },
+  { value: "m2pro", label: "Mavic 2 Pro", profiles: ["dlog", "hlg", "normal"] },
+  { value: "m2zoom", label: "Mavic 2 Zoom", profiles: ["dcinelike", "normal"] },
+  { value: "avata", label: "Avata", profiles: ["dcinelike", "normal"] },
+  { value: "avata2", label: "Avata 2", profiles: ["dlogm", "normal"] },
+  { value: "djifpv", label: "DJI FPV", profiles: ["dcinelike", "normal"] },
+  { value: "m3", label: "Mavic 3", profiles: ["dlog", "dlogm", "hlg", "normal"] },
+  { value: "m3cine", label: "Mavic 3 Cine", profiles: ["dlog", "dlogm", "hlg", "normal"] },
+  { value: "m3pro", label: "Mavic 3 Pro", profiles: ["dlog", "dlogm", "hlg", "normal"] },
+  { value: "m3procine", label: "Mavic 3 Pro Cine", profiles: ["dlog", "dlogm", "hlg", "normal"] },
+  { value: "neo", label: "DJI Neo", profiles: ["normal"] },
+  { value: "flip", label: "DJI Flip", profiles: ["dlogm", "normal"] },
+  { value: "mini3", label: "Mini 3", profiles: ["dcinelike", "normal"] },
+  { value: "mini3pro", label: "Mini 3 Pro", profiles: ["dcinelike", "normal"] },
+  { value: "mini4pro", label: "Mini 4 Pro", profiles: ["dlogm", "hlg", "normal"] },
+  { value: "air3", label: "Air 3", profiles: ["dlogm", "hlg", "normal"] },
+  { value: "air3s", label: "Air 3S", profiles: ["dlogm", "hlg", "normal"] },
+  { value: "m4pro", label: "Mavic 4 Pro", profiles: ["dlog", "dlogm", "hlg", "normal"] },
+  { value: "inspire2", label: "Inspire 2", profiles: ["dlog", "normal"] },
+  { value: "inspire3", label: "Inspire 3", profiles: ["dlog", "hlg", "normal"] },
+];
+const OBJETIVO = [
+  { value: "auto", label: "Automático (sorpréndeme)" },
+  { value: "documental", label: "Documental" },
+  { value: "dinamico", label: "Dinámico/Colorido" },
+  { value: "dramatico", label: "Dramático" },
+  { value: "scifi", label: "Sci-fi realista" },
+  { value: "vintage", label: "Vintage urbano" },
+  { value: "gotico", label: "Gótico casi B&N" },
+];
+const LOOKS = {
+  doc_warm: {
+    slug: "doc_warm",
+    title: "Documental cálido, piel honesta",
+    why: (ctx) => `Paleta natural con leve calidez para ${ctx.entorno === "naturaleza" ? "paisajes y piel" : "piel y arquitectura"}. Contraste suave y grano muy sutil o apagado en dron.`,
+    film: { stock: { primary: "Kodak Vision3 250D", alt: "Kodak Vision3 200T" }, print: "Kodak 2383" },
+    guide: {
+      developer: { enable: "opcional", tip: "Aporta contraste general. Úsalo si la conversión a 709 quedó muy plana." },
+      compression: { enable: "recomendado si hay altas fuertes", tip: "Domar highlights antes que bajar Highlights globales." },
+      expand: { enable: "sí si hay luces muy brillantes que distraen", tip: "Atenúa suavemente puntos de luz intensos (faroles, reflejos) para que molesten menos, reduciendo un poco su luminancia sin apagar la escena." },
+      print: { enable: "sí", tip: "Elige 2383 ANTES de ajustar otros módulos. Luego microajusta Saturation/Color Density si hace falta." },
+      colorHead: { enable: "opcional", tip: "Ejes Yellow–Blue / Magenta–Green / Cyan–Red. Usa Gang ON para global; con Shadow/Mid/High ajusta por zonas. Si piel vira a verde, añade Magenta en Midtones." },
+      halation: { enable: "sutil", tip: "Controles: Source Limiter (recorta fuentes), Background Gain (aumenta halo en fondo). Perfil sugerido: 35mm sutil; 'No Remjet' si buscas halación marcada." },
+      bloom: { enable: "sutil", tip: "Perfil sugerido: 35mm para suave, 16mm si quieres un toque más vintage, Super 8 para sueño; manténlo muy sutil en dron." },
+      grain: { enable: "opcional", tip: "En dron suele verse más limpio con grano OFF o muy sutil (cantidad/tamaño bajos)." },
+    },
+    extras: [
+      "Expón a la derecha +0.3 EV para proteger cielos y piel",
+      "No dupliques transformaciones: entra a Dehancer ya en Rec.709",
+    ],
+  },
+  neon_pop: {
+    slug: "neon_pop",
+    title: "Pop neón nocturno",
+    why: () => "Sombras frías y altas cálidas para separar luces de ciudad. Halation/Bloom resaltan faros, anuncios y ventanas.",
+    film: { stock: { primary: "Kodak Ektachrome E100", alt: "Fuji Eterna" }, print: "Kodak 2383" },
+    guide: {
+      developer: { enable: "opcional", tip: "Úsalo si necesitas más punch global; evita empastar negros." },
+      compression: { enable: "sí", tip: "Clave para controlar neones sin perder color." },
+      expand: { enable: "sí si hay luces muy brillantes que distraen", tip: "Atenúa suavemente puntos de luz intensos (faroles, reflejos) para que molesten menos, reduciendo un poco su luminancia sin apagar la escena." },
+      print: { enable: "sí", tip: "Elige 2383 ANTES de ajustar otros módulos. Si se satura demasiado, reduce Saturation/Color Density levemente." },
+      colorHead: { enable: "sí (ligero)", tip: "En sombras empuja hacia Cyan/Blue; en altas añade Yellow. Compensa piel con Magenta en Midtones si se va a verde." },
+      halation: { enable: "sí", tip: "Usa Source Limiter para limitar a luces intensas. Background Gain según gusto. Perfil: 35mm o 'No Remjet' si quieres halación marcada." },
+      bloom: { enable: "sí (sutil)", tip: "Perfil 35mm para suave; 16mm/Super 8 si quieres un glow más vintage. Evita exagerarlo para no lavar la imagen." },
+      grain: { enable: "opcional", tip: "Si hay ruido en ISO altos, mejor mantén grano OFF para no ensuciar." },
+    },
+    extras: [
+      "Subexpón ligeramente (-0.2/-0.3 EV) para preservar neones",
+      "Prioriza Film Compression antes que recortar highlights globales",
+    ],
+  },
+  noir_mod: {
+    slug: "noir_mod",
+    title: "Noir moderno con atmósfera",
+    why: () => "Negros densos, sombras frías (teal/cyan) y altas cálidas generan tensión; ideal con lluvia, humo o tungsteno.",
+    film: { stock: { primary: "Kodak Vision3 500T 5219", alt: "Kodak Vision3 200T" }, print: "Kodak 2383" },
+    guide: {
+      developer: { enable: "opcional", tip: "Añade contraste general; evita destruir detalle en sombras." },
+      compression: { enable: "sí", tip: "Suaviza roll-off en altas para ese look denso sin clip." },
+      expand: { enable: "sí si hay luces muy brillantes que distraen", tip: "Atenúa suavemente puntos de luz intensos (faroles, reflejos) para que molesten menos, reduciendo un poco su luminancia sin apagar la escena." },
+      print: { enable: "sí", tip: "Elige 2383 ANTES de ajustar otros módulos." },
+      colorHead: { enable: "sí", tip: "Sombras hacia Cyan/Blue; Altas algo cálidas (Yellow). Mantén piel al neutro con un toque de Magenta en Midtones." },
+      halation: { enable: "sutil", tip: "Prefiere 35mm; 'No Remjet' si buscas un halo fuerte en tungsteno." },
+      bloom: { enable: "sutil", tip: "16mm si quieres un glow perceptible; 35mm si lo quieres muy controlado." },
+      grain: { enable: "opcional", tip: "Sutil o OFF; el ruido electrónico de noche ya suma textura." },
+    },
+    extras: ["Vignette leve puede ayudar a dirigir la mirada"],
+  },
+  epico: {
+    slug: "epico",
+    title: "Épico contenido, cine fotográfico",
+    why: (ctx) => `Color moderado, roll-off suave y piel neutra: perfecto para escala y realismo en ${ctx.entorno === "naturaleza" ? "paisajes" : "arquitectura"}.`,
+    film: { stock: { primary: "Kodak Vision3 250D", alt: "Kodak Vision3 500T" }, print: "Kodak 2383" },
+    guide: {
+      developer: { enable: "opcional", tip: "Solo si quedó demasiado plano tras la conversión." },
+      compression: { enable: "según escena", tip: "Útil en cielos con nubes para suavizar altas." },
+      expand: { enable: "sí si hay luces muy brillantes que distraen", tip: "Atenúa suavemente puntos de luz intensos (faroles, reflejos) para que molesten menos, reduciendo un poco su luminancia sin apagar la escena." },
+      print: { enable: "sí", tip: "Elige 2383 ANTES de ajustar otros módulos; luego microajusta Saturation si lo ves necesario." },
+      colorHead: { enable: "ligero", tip: "Altas levemente cálidas (Yellow). Evita cambios agresivos para conservar naturalidad." },
+      halation: { enable: "mínimo", tip: "Perfiles 35mm o 16mm, siempre sutil para no artificializar cielos." },
+      bloom: { enable: "mínimo", tip: "Úsalo con moderación; 35mm suele ser suficiente." },
+      grain: { enable: "opcional", tip: "Muy sutil o OFF para mantener limpieza en planos abiertos." },
+    },
+    extras: ["Evita clipping de nubes; expón un poco a la derecha y usa compresión de altas"],
+  },
+  vintage: {
+    slug: "vintage",
+    title: "Vintage urbano dramático",
+    why: () => "Mids verdosos/amarillos con altas cálidas dan aire setentero. Útil en tungsteno y barrios históricos.",
+    film: { stock: { primary: "Kodak Vision3 500T", alt: "Kodak Vision3 200T" }, print: "Kodak 2383" },
+    guide: {
+      developer: { enable: "opcional", tip: "Para incrementar punch; vigila piel." },
+      compression: { enable: "sí", tip: "Controla altas cálidas sin perder el mood." },
+      expand: { enable: "sí si hay luces muy brillantes que distraen", tip: "Atenúa suavemente puntos de luz intensos (faroles, reflejos) para que molesten menos, reduciendo un poco su luminancia sin apagar la escena." },
+      print: { enable: "sí", tip: "Elige 2383 ANTES de ajustar otros módulos; puedes bajar Saturation si la piel luce enferma." },
+      colorHead: { enable: "sí", tip: "Empuja Midtones a Yellow/Green para el toque vintage, pero compensa piel retirando algo de Yellow en Midtones." },
+      halation: { enable: "opcional", tip: "16mm o 'No Remjet' si quieres un aura más evidente." },
+      bloom: { enable: "opcional", tip: "16mm/Super 8 para un halo más retro; manténlo controlado." },
+      grain: { enable: "opcional", tip: "Puedes usar un poco más que en otros looks, pero aún sutil en dron." },
+    },
+    extras: ["Si la piel se ve enferma, reduce el componente Yellow en Midtones"],
+  },
+  gotico: {
+    slug: "gotico",
+    title: "Gótico casi B&N",
+    why: () => "Desaturado extremo o B&N con contraste alto y grano marcado para atmósfera densa.",
+    film: { stock: { primary: "Kodak Double-X 5222 (B&N)", alt: "Kodak Vision3 500T (desaturado)" }, print: "Kodak 2383" },
+    guide: {
+      developer: { enable: "opcional", tip: "Puedes usarlo para aumentar contraste sin empastar piel." },
+      compression: { enable: "sí", tip: "Ayuda a mantener textura en altas al desaturar/B&N." },
+      expand: { enable: "sí si hay luces muy brillantes que distraen", tip: "Atenúa suavemente puntos de luz intensos (faroles, reflejos) para que molesten menos, reduciendo un poco su luminancia sin apagar la escena." },
+      print: { enable: "sí", tip: "Elige 2383 ANTES de ajustar otros módulos; si vas a B&N total, el color del print no afecta." },
+      colorHead: { enable: "opcional", tip: "Si no es B&N total: enfría sombras (Yellow–Blue hacia Blue, Cyan–Red hacia Cyan)." },
+      halation: { enable: "opcional", tip: "'No Remjet' puede dar halo dramático en luces puntuales." },
+      bloom: { enable: "opcional", tip: "Puede aportar aura en velas/faros; no exagerar." },
+      grain: { enable: "opcional", tip: "Puede ser más notorio aquí, pero sigue siendo fácil que ensucie: úsalo con juicio." },
+    },
+    extras: ["Bloom en velas/faros puede ayudar a la atmósfera"],
+  },
+};
+const MOD_HINTS = {
+  Print: "Elígelo ANTES de ajustar: afecta contraste y saturación globales. Tip: T=Theatrical (más punch/exteriores), D=Digital (más neutro).",
+  "Film Grain": "Recomendación en dron: OFF por defecto; si lo usas, que sea muy sutil.",
+};
+
+// ---------- Helpers ----------
+const qs = (s, el=document)=>el.querySelector(s);
+function fillSelect(sel, items) {
+  sel.innerHTML = "";
+  items.forEach(o => {
+    const opt = document.createElement("option");
+    opt.value = o.value; opt.textContent = o.label;
+    sel.appendChild(opt);
+  });
+}
+function setBadges(container, items) {
+  container.innerHTML = "";
+  items.forEach(o => {
+    const span = document.createElement("span");
+    span.className = "badge"; span.textContent = o.label;
+    container.appendChild(span);
+  });
+}
+function getProfilesForDrone(droneValue) {
+  const d = DRONES.find(x=>x.value===droneValue);
+  return d ? d.profiles : INPUTS.map(p=>p.value);
+}
+function profilePrestep(p, hlgTarget) {
+  switch (p) {
+    case "dlog": return "Paso previo: aplica el LUT oficial DJI D-Log → Rec.709 del MODELO. Si queda muy neutro, un leve toque de saturación tras la conversión es normal.";
+    case "dlogm": return "Paso previo: aplica LUT DJI D-Log M → Rec.709 del modelo. Suele necesitar un toque de saturación/compresión de altas.";
+    case "dcinelike": return "Paso previo: aplica LUT DJI D-Cinelike (\"Inelike\") → Rec.709. Queda cercano a 709; los ajustes en Dehancer son sutiles.";
+    case "normal": return "Paso previo: ya estás en Rec.709 (perfil Normal). No apliques LUT adicional; entra directo a Dehancer.";
+    case "hlg": {
+      const out = hlgTarget === "rec2020" ? "Rec.2020 (BT.2100)" : "Rec.709";
+      const extra = hlgTarget === "rec2020"
+        ? "Dehancer suele trabajar mejor en 709; considera convertir temporalmente a 709 para el grading y gestionar gamut al final."
+        : "Convierte HLG (BT.2100) → Rec.709 con un CST/LUT con tone-mapping suave.";
+      return `Paso previo: convierte HLG (BT.2100) → ${out}. ${extra}`;
+    }
+  }
+  return "";
+}
+function moduleSteps(lookKey) {
+  const L = LOOKS[lookKey];
+  return [
+    { mod: "Input", items: ["Rec.709 tras LUT/CST del perfil del MODELO (no genérico). No tocar si ya convertiste."] },
+    { mod: "Film", items: [
+      `Stock recomendado: ${L.film.stock.primary}`,
+      ...(L.film.stock.alt ? [`Alternativa: ${L.film.stock.alt}`] : []),
+      "Otros ajustes de Film: por defecto",
+    ] },
+    { mod: "Print", items: [
+      `Print: ${L.film.print}`,
+      "Elígelo ANTES de ajustar el resto; afecta contraste general y saturación.",
+      L.guide.print.tip,
+    ] },
+    { mod: "Film Developer", items: [
+      `Enable: ${L.guide.developer.enable}`,
+      L.guide.developer.tip,
+    ] },
+    { mod: "Film Compression", items: [
+      `Enable: ${L.guide.compression.enable}`,
+      "Impact: fuerza del efecto. Sube/baja hasta que las altas dejen de recortarse sin verse lavadas.",
+      "White Point: a partir de qué nivel de brillo empieza a comprimir. Muévelo para decidir dónde inicia el roll-off.",
+      "Tonal Range: qué franja del rango tonal afecta. Abre para incluir medios-altos; ciérralo para actuar solo en highlights.",
+      "Color Density: mantiene/recupera saturación del color al comprimir luminancia. Si los blancos se ven grises/desaturados, súbelo; si el color se ensucia, bájalo.",
+      L.guide.compression.tip,
+    ] },
+    { mod: "Expand", items: [
+      `Enable: ${L.guide.expand.enable}`,
+      L.guide.expand.tip,
+    ] },
+    { mod: "Color Head", items: [
+      `Enable: ${L.guide.colorHead.enable}`,
+      "Ejes: Yellow–Blue / Magenta–Green / Cyan–Red",
+      "Zonas: Shadow / Midtones / Highlights (activa/desactiva Gang para global o por zonas)",
+      L.guide.colorHead.tip,
+    ] },
+    { mod: "Halation", items: [
+      `Enable: ${L.guide.halation.enable}`,
+      "Controles: Source Limiter (limita fuentes), Background Gain (aumenta halo en fondo)",
+      "Perfiles sugeridos: 35mm (sutil), 16mm (más vintage), Super 8 (glow marcado), 'No Remjet' (halación fuerte)",
+    ] },
+    { mod: "Bloom", items: [
+      `Enable: ${L.guide.bloom.enable}`,
+      "Perfiles sugeridos: 35mm (sutil/limpio), 16mm (retro), Super 8 (sueño)",
+      L.guide.bloom.tip,
+    ] },
+    { mod: "Film Grain", items: [
+      `Enable: ${L.guide.grain.enable}${L.guide.grain.enable === 'opcional' ? ' (recomendado sutil u OFF en dron)' : ''}`,
+      "Desactívalo por defecto si quieres una base limpia; si lo usas, que sea sutil.",
+    ] },
+  ];
+}
+function recipeToText(look, ctx, inputProfile, hlgTarget, noGrain){
+  const lines = [
+    `# ${look.title}`,
+    `Por qué: ${look.why(ctx)}`,
+    `\nFLUJO PREVIO`,
+    `Entrada: Rec.709 tras LUT/CST (${inputProfile}${inputProfile === 'hlg' ? ' → ' + (hlgTarget === 'rec2020' ? 'Rec.2020' : 'Rec.709') : ''})`,
+    profilePrestep(inputProfile, hlgTarget),
+    `\nSELECCIÓN INICIAL`,
+    `Film › Stock recomendado: ${look.film.stock.primary}${look.film.stock.alt ? ` (alternativa: ${look.film.stock.alt})` : ''}`,
+    `Print › ${look.film.print}`,
+    `\nORDEN RECOMENDADO`,
+    `1) En Dehancer: activa Film y elige Stock`,
+    `2) Activa los módulos que vas a usar (sin mover parámetros): Developer, Compression, Expand, Color Head, Halation, Bloom`,
+    `3) Ve a Print y elige ${look.film.print} (haz esto ANTES de ajustar)`,
+    `4) Ajusta: Developer → Compression → Expand → Color Head → Halation → Bloom`,
+    `5) Grain: desactívalo o mantenlo muy sutil`,
+    `\nMÓDULOS (QUÉ MOVER)`,
+    `Print: ${look.guide.print.enable} — ${look.guide.print.tip}`,
+    `Film Developer: ${look.guide.developer.enable} — ${look.guide.developer.tip}`,
+    `Film Compression: ${look.guide.compression.enable} — ${look.guide.compression.tip} (Controles: Impact, White Point, Tonal Range, Color Density)`,
+    `Expand: ${look.guide.expand.enable} — ${look.guide.expand.tip}`,
+    `Color Head: ${look.guide.colorHead.enable} — ${look.guide.colorHead.tip}`,
+    `Halation: ${look.guide.halation.enable} — ${look.guide.halation.tip}`,
+    `Bloom: ${look.guide.bloom.enable} — ${look.guide.bloom.tip}`,
+    `Film Grain: ${noGrain ? 'apagado' : look.guide.grain.enable} — ${noGrain ? 'Recomendación: OFF para mantener limpieza en dron' : look.guide.grain.tip}`,
+    `\nExtras:\n- ${look.extras.join('\n- ')}`,
+  ];
+  return lines.join('\n');
+}
+function pickLooks({ luz, entorno, subcat, objetivo }){
+  const byGoal = {
+    auto: ["doc_warm", "epico"],
+    documental: ["doc_warm", "epico"],
+    dinamico: luz === "noche" || luz === "horaAzul" ? ["neon_pop", "noir_mod"] : ["epico", "doc_warm"],
+    dramatico: entorno === "urbano" ? ["noir_mod", "vintage"] : ["noir_mod", "gotico"],
+    scifi: entorno === "urbano" ? ["noir_mod", "epico"] : ["epico", "doc_warm"],
+    vintage: ["vintage", "noir_mod"],
+    gotico: ["gotico", "noir_mod"],
+  };
+  let pair = byGoal[objetivo] || byGoal.auto;
+  if (luz === "noche") pair = ["neon_pop", pair.includes("noir_mod") ? "noir_mod" : pair[0] === "neon_pop" ? pair[1] : pair[0]];
+  if (luz === "horaAzul") { if (!pair.includes("noir_mod")) pair = [pair[0], "noir_mod"]; }
+  if (luz === "nublado" && entorno === "naturaleza") { if (!pair.includes("epico")) pair = ["epico", pair[0]]; }
+  if (entorno === "urbano" && subcat === "historico") { if (!pair.includes("vintage")) pair = ["vintage", pair[0]]; }
+  if (entorno === "naturaleza" && (subcat === "desierto" || subcat === "montana")) { if (!pair.includes("epico")) pair = ["epico", pair[0]]; }
+  if (pair[0] === pair[1]) pair[1] = pair[0] === "doc_warm" ? "epico" : "doc_warm";
+  return pair.map(k => LOOKS[k]);
+}
+
+// ---------- UI Logic ----------
+const els = {
+  drone: qs("#drone"),
+  available: qs("#available"),
+  inputProfile: qs("#inputProfile"),
+  hlgWrap: qs("#hlgWrap"),
+  hlgTarget: qs("#hlgTarget"),
+  luz: qs("#luz"),
+  entorno: qs("#entorno"),
+  subcat: qs("#subcat"),
+  subLabel: qs("#subLabel"),
+  objetivo: qs("#objetivo"),
+  looksWrap: qs("#looksWrap"),
+  prestep: qs("#prestep"),
+};
+
+function renderLookCard(look, ctx, inputProfile, hlgTarget){
+  const card = document.createElement("article");
+  card.className = "card look";
+
+  const header = document.createElement("div");
+  header.className = "row";
+  const h3 = document.createElement("h3"); h3.textContent = look.title;
+  const why = document.createElement("p"); why.className = "why"; why.textContent = look.why(ctx);
+  const right = document.createElement("div"); right.className = "row right";
+
+  const label = document.createElement("label"); label.className = "switch";
+  const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true;
+  label.appendChild(cb);
+  label.appendChild(document.createTextNode("Sin grano "));
+
+  const hint = document.createElement("span"); hint.className = "hint";
+  const dot = document.createElement("span"); dot.className = "dot"; dot.textContent = "i";
+  const pop = document.createElement("span"); pop.className = "pop"; pop.textContent = MOD_HINTS["Film Grain"];
+  hint.appendChild(dot); hint.appendChild(pop);
+  label.appendChild(hint);
+
+  const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = "Copiar receta";
+
+  right.appendChild(label); right.appendChild(btn);
+  header.appendChild(h3); header.appendChild(right);
+
+  const whyWrap = document.createElement("div"); whyWrap.appendChild(why);
+
+  // Specs
+  const specs = document.createElement("div"); specs.className = "grid";
+  const spec1 = document.createElement("div"); spec1.className = "spec";
+  spec1.innerHTML = `<span class="label">Film · Stock recomendado</span><span class="value">${look.film.stock.primary}${look.film.stock.alt ? ` (alternativa: ${look.film.stock.alt})` : ""}</span>`;
+  const spec2 = document.createElement("div"); spec2.className = "spec";
+  spec2.innerHTML = `<span class="label">Print <span class="hint"><span class="dot">i</span><span class="pop">${MOD_HINTS.Print}</span></span></span><span class="value">${look.film.print} (aplícalo antes de ajustar)</span>`;
+  specs.appendChild(spec1); specs.appendChild(spec2);
+
+  // Details
+  const details = document.createElement("details");
+  const summary = document.createElement("summary"); summary.textContent = "Guía por módulos (qué mover)";
+  details.appendChild(summary);
+  const listWrap = document.createElement("div"); listWrap.style.marginTop = "8px";
+  const steps = moduleSteps(look.slug);
+  steps.forEach(s => {
+    const m = document.createElement("div"); m.className = "card"; m.style.background = "var(--panel-2)";
+    const title = document.createElement("div"); title.style.cssText = "font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#cdd1d9;margin-bottom:6px;display:flex;align-items:center;gap:6px;";
+    title.textContent = s.mod;
+    if (MOD_HINTS[s.mod]) {
+      const h = document.createElement("span"); h.className = "hint"; h.innerHTML = `<span class="dot">i</span><span class="pop">${MOD_HINTS[s.mod]}</span>`;
+      title.appendChild(h);
+    }
+    const ul = document.createElement("ul"); ul.className = "clean";
+    s.items.forEach(it => { const li = document.createElement("li"); li.textContent = it; ul.appendChild(li); });
+    m.appendChild(title); m.appendChild(ul);
+    listWrap.appendChild(m);
+  });
+  details.appendChild(listWrap);
+
+  // Badges
+  const kv = document.createElement("div"); kv.className = "kv";
+  ["luz","entorno","subcat"].forEach(k => { const b = document.createElement("span"); b.className="badge"; b.textContent = ctx[k]; kv.appendChild(b); });
+  const profBadge = document.createElement("span"); profBadge.className="badge";
+  profBadge.textContent = inputProfile + (inputProfile==="hlg" ? `→${hlgTarget}` : ""); kv.appendChild(profBadge);
+
+  // Assemble
+  card.appendChild(header);
+  card.appendChild(whyWrap);
+  card.appendChild(specs);
+  card.appendChild(details);
+  card.appendChild(kv);
+
+  function currentRecipe(){
+    const noGrain = cb.checked; // true = sin grano
+    return recipeToText(look, ctx, inputProfile, hlgTarget, noGrain);
+  }
+  btn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(currentRecipe()); btn.textContent = "Copiado ✓"; setTimeout(()=>btn.textContent="Copiar receta", 1200);} catch(e){}
+  });
+
+  return card;
+}
+
+function recompute(){
+  const ctx = { luz: els.luz.value, entorno: els.entorno.value, subcat: els.subcat.value };
+  const pair = pickLooks({ ...ctx, objetivo: els.objetivo.value });
+  els.looksWrap.innerHTML = "";
+  pair.forEach(look => els.looksWrap.appendChild(renderLookCard(look, ctx, els.inputProfile.value, els.hlgTarget.value)));
+  els.prestep.textContent = profilePrestep(els.inputProfile.value, els.hlgTarget.value);
+}
+
+// ---------- Init ----------
+fillSelect(els.drone, DRONES);
+fillSelect(els.inputProfile, INPUTS);
+fillSelect(els.luz, LUZ);
+fillSelect(els.entorno, ENTORNO);
+fillSelect(els.subcat, SUB_URBANO);
+fillSelect(els.objetivo, OBJETIVO);
+els.drone.value = "mini_any";
+els.inputProfile.value = "normal";
+els.luz.value = "soleado";
+els.entorno.value = "urbano";
+els.subcat.value = "rascacielos";
+els.objetivo.value = "auto";
+
+function updateAvailable(){
+  const profiles = getProfilesForDrone(els.drone.value);
+  const opts = INPUTS.filter(p => profiles.includes(p.value));
+  setBadges(els.available, opts);
+  // Reset inputProfile if not allowed
+  if (!profiles.includes(els.inputProfile.value)) {
+    els.inputProfile.value = profiles[0];
+  }
+  // HLG target visibility
+  els.hlgWrap.style.display = els.inputProfile.value === "hlg" ? "" : "none";
+}
+updateAvailable();
+recompute();
+
+// Events
+["change","input"].forEach(evt => {
+  els.drone.addEventListener(evt, () => { updateAvailable(); recompute(); });
+  els.inputProfile.addEventListener(evt, () => { updateAvailable(); recompute(); });
+  els.hlgTarget.addEventListener(evt, recompute);
+  els.luz.addEventListener(evt, recompute);
+  els.entorno.addEventListener(evt, () => {
+    const isUrb = els.entorno.value === "urbano";
+    const list = isUrb ? SUB_URBANO : SUB_NAT;
+    fillSelect(els.subcat, list);
+    els.subLabel.textContent = isUrb ? "Subcategoría urbana" : "Subcategoría naturaleza";
+    els.subcat.value = isUrb ? "rascacielos" : "montana";
+    recompute();
+  });
+  els.subcat.addEventListener(evt, recompute);
+  els.objetivo.addEventListener(evt, recompute);
+});
+</script>
+</body>
+</html>
